@@ -1,0 +1,356 @@
+[
+  {
+    "chunk_id": "CE010-CAP1-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 1: Generalidades y Definiciones",
+    "section": "Art. 1.2, 1.3 y 1.4 — Objetivo, Ámbito y Obligatoriedad",
+    "page": "pp. 1–2",
+    "keywords": [
+      "CE.010",
+      "pavimentos urbanos",
+      "ámbito urbano",
+      "informe técnico",
+      "obligatoriedad",
+      "rehabilitación",
+      "mantenimiento"
+    ],
+    "text": "La Norma Técnica de Edificación CE.010 Pavimentos Urbanos tiene por objeto establecer los requisitos mínimos para el diseño, construcción, rehabilitación, mantenimientos, rotura y reposición de pavimentos urbanos en todas las ciudades del Perú (Art. 1.2.2 y 1.3.1). Para todos los tipos de Habilitaciones Urbanas, pavimentos nuevos, rehabilitaciones o rotura y reposición de pavimentos existentes es obligatorio presentar un Informe Técnico conteniendo la Memoria Descriptiva del Estudio de Mecánica de Suelos (EMS) y del Diseño de Pavimentos (DP) (Art. 1.4.1)."
+  },
+  {
+    "chunk_id": "CE010-CAP1-02",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 1: Generalidades y Definiciones",
+    "section": "Art. 1.5 y 1.6 — Requisitos de Informes y Responsabilidad Profesional",
+    "page": "p. 3",
+    "keywords": [
+      "ingeniero civil colegiado",
+      "responsabilidad profesional",
+      "refrendado",
+      "supervisión humana",
+      "PR",
+      "informe técnico"
+    ],
+    "text": "Art. 1.6 Responsabilidad Profesional: Todo Informe Técnico, incluyendo los planos de pavimentos y anexos, deberá estar refrendado por un Ingeniero Civil Colegiado (Profesional Responsable - PR), quien asume la responsabilidad por el contenido y las conclusiones del mismo. Art. 1.5: Todo Informe Técnico debe sustentar sus conclusiones en exploración de suelos, análisis del tránsito esperado, características de los materiales y métodos de diseño, acompañados de fotografías, planos y especificaciones técnicas constructivas."
+  },
+  {
+    "chunk_id": "CE010-CAP3-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 3: Técnicas de Investigación y Control",
+    "section": "Art. 3.2.2 Tabla 2 y Art. 3.4 — Puntos de Investigación y Materiales (Sub-base, Base y MAC)",
+    "page": "pp. 5–12",
+    "keywords": [
+      "CBR",
+      "sub-base",
+      "base granular",
+      "MAC-1",
+      "MAC-2",
+      "MAC-3",
+      "calicatas",
+      "vías locales",
+      "arteriales",
+      "expresas"
+    ],
+    "text": "Tabla 2 (CE.010): El número mínimo de puntos de investigación de campo es 3, a razón de 1 cada 1,000 m² en vías expresas, 1 cada 1,200 m² en arteriales, 1 cada 1,500 m² en colectoras y 1 cada 1,800 m² en locales (profundidad mínima 1.50 m debajo de la rasante, Art. 3.2.5). Para materiales granulares (Tablas 5 y 7): la Sub-base requiere CBR mínimo de 40% en pavimentos flexibles (30% en rígidos/adoquines); la Base Granular requiere CBR mínimo de 80% en vías locales y colectoras y mínimo 100% en vías arteriales y expresas. Para zonas >= 3,000 msnm se exige Gradación A. Para Mezclas Asfálticas en Caliente (Tabla 15) se emplean gradaciones MAC-1, MAC-2 o MAC-3."
+  },
+  {
+    "chunk_id": "CE010-CAP3-02",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 3: Control y Tolerancias",
+    "section": "Art. 3.5.4 — Control de Calidad en Carpeta Asfáltica Terminada y Bacheos",
+    "page": "pp. 17–19",
+    "keywords": [
+      "compactación",
+      "espesor",
+      "lisura",
+      "bacheos",
+      "regla de 3 metros",
+      "MTC E-1001",
+      "IRI",
+      "Viga Benkelman",
+      "control de calidad"
+    ],
+    "text": "Art. 3.5.4 Control en Carpeta Asfáltica Terminada: (a) Compactación (MTC E-506/E-508/E-510): al menos 1 control cada 250 m² (mínimo 6 determinaciones por tramo), exigiendo densidad media Dm >= 0.98 De (Marshall) y testigo individual Di >= 0.97 Dm. (b) Espesor (MTC E-507): verificación cada 350 m² con al menos 2 testigos, exigiendo espesor medio em >= ed y cada testigo ei >= 0.95 ed. (c) Lisura (MTC E-1001 con regla de 3 metros): la superficie no deberá presentar depresiones ni elevaciones mayores a 5 mm en capas de rodadura, ni mayores a 10 mm en bacheos. (d) Rugosidad en vías expresas: IRI máximo de 2.5 m/km. (e) Deflexiones cada 50 m con Viga Benkelman (MTC E-1002)."
+  },
+  {
+    "chunk_id": "CE010-CAP4-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 4: Diseño Estructural de Pavimentos Urbanos",
+    "section": "Art. 4.3.2 Tabla 30 — Requisitos Mínimos de Espesor y Materiales",
+    "page": "p. 23",
+    "keywords": [
+      "Tabla 30",
+      "espesor mínimo",
+      "carpeta asfáltica",
+      "mezcla en caliente",
+      "mezcla en frío",
+      "asfalto emulsificado",
+      "imprimación"
+    ],
+    "text": "Tabla 30 (CE.010) Requisitos mínimos para pavimentos flexibles urbanos: Sub-rasante compactada al 95% (espesor >= 250 mm en vías locales/colectoras y >= 300 mm en arteriales/expresas); Sub-base CBR >= 40%; Base CBR >= 80%; Imprimación con penetración >= 5 mm. Espesor mínimo de capa de rodadura asfáltica: >= 50 mm en vías locales, >= 60 mm en vías colectoras, >= 70 mm en vías arteriales y >= 80 mm en vías expresas. El concreto asfáltico debe elaborarse preferentemente con mezcla en caliente; cuando el proyecto considere mezclas en frío, estas deben hacerse con asfalto emulsificado. En ningún caso la capa de rodadura será la base granular o el afirmado."
+  },
+  {
+    "chunk_id": "CE010-CAP5-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 5: Rotura y Reposición de Pavimentos",
+    "section": "Art. 5.3, 5.5 y 5.6 — Corte con Disco Diamantado, Compactación y Reposición",
+    "page": "pp. 25–27",
+    "keywords": [
+      "rotura",
+      "reposición",
+      "disco diamantado",
+      "ángulos rectos",
+      "enrasada",
+      "señalización",
+      "parchado",
+      "mezcla en caliente"
+    ],
+    "text": "Art. 5.3.1–5.3.2: Previamente a la rotura de pavimentos, la zona debe estar perfectamente señalizada. La rotura parcial debe hacerse adoptando formas geométricas regulares con ángulos rectos y bordes perpendiculares a la superficie, empleando disco diamantado. Art. 5.5.3: El relleno masivo exige 90% de la Máxima Densidad Seca (Proctor Modificado NTP 339.141) en suelos cohesivos y 95% en suelos granulares. Art. 5.6.1–5.6.3: La reposición debe realizarse con materiales de iguales características al pavimento original, preferentemente con mezcla asfáltica en caliente (o en frío con asfalto emulsificado), quedando la superficie completamente enrasada sin depresiones ni sobreelevaciones."
+  },
+  {
+    "chunk_id": "CE010-CAP6-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 6: Mantenimiento de Pavimentos",
+    "section": "Art. 6.2 — Responsabilidad Municipal en la Gestión del Mantenimiento",
+    "page": "pp. 27–28",
+    "keywords": [
+      "municipalidades",
+      "gestión del mantenimiento",
+      "prioridades",
+      "presupuesto",
+      "cuadrillas",
+      "monitoreo"
+    ],
+    "text": "Art. 6.2 Responsabilidad por la Gestión del Mantenimiento: Corresponde a las Municipalidades y comprende cinco responsabilidades principales: (a) Planeamiento del programa anual, incluyendo previsión de recursos y presupuesto; (b) Disponer que los fondos sean asignados adecuadamente en toda la Red Vial y decidir las prioridades; (c) Programar y autorizar los trabajos; (d) Responsabilizarse de que las cuadrillas involucradas ejecuten el mantenimiento de manera adecuada y efectiva; y (e) Monitorear la calidad y efectividad de las actividades."
+  },
+  {
+    "chunk_id": "CE010-CAP6-02",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Capítulo 6: Mantenimiento de Pavimentos",
+    "section": "Art. 6.3 y 6.4 — Actividades y Tareas de Mantenimiento (Baches como Mantenimiento Recurrente)",
+    "page": "p. 28",
+    "keywords": [
+      "mantenimiento recurrente",
+      "reparación de baches",
+      "mantenimiento rutinario",
+      "periódico",
+      "urgente",
+      "inventario",
+      "inspección",
+      "prioridades"
+    ],
+    "text": "Art. 6.3 Actividades de Mantenimiento (adicionales a la Rehabilitación estructural): (a) Mantenimiento rutinario (continuo: barrido, limpieza de drenes, cunetas, señalización); (b) Mantenimiento recurrente (a intervalos según volumen de tráfico: reparación de baches y bordes, sellado de grietas); (c) Mantenimiento periódico (cada ciertos años: sellado total de superficie, bermas, pintado); (d) Mantenimiento urgente (emergencias que bloquean la vía o generan peligro inmediato). Art. 6.4 Tareas secuenciales: (a) Inventario, (b) Inspección (auscultación y condición), (c) Determinación del tipo de mantenimiento, (d) Estimación de recursos, (e) Identificación de prioridades con recursos limitados, (f) Programa de trabajo y medición, y (g) Monitoreo."
+  },
+  {
+    "chunk_id": "CE010-ANEXOA-01",
+    "document": "Norma Técnica CE.010 Pavimentos Urbanos (D.S. N.° 010-2010-VIVIENDA)",
+    "chapter": "Anexo A y Anexo B: Glosario y Factores Ambientales",
+    "section": "Tablas A3, A4 y B1 — Serviciabilidad (PSI), Clasificación de Vías y Drenaje",
+    "page": "pp. 35–46",
+    "keywords": [
+      "PSI",
+      "serviciabilidad",
+      "pt",
+      "vías expresas",
+      "arteriales",
+      "colectoras",
+      "locales",
+      "bombeo",
+      "PEN",
+      "clima"
+    ],
+    "text": "Tabla A3 Índice de Serviciabilidad Final (pt): 3.00 para vías expresas, 2.50 arteriales, 2.25 colectoras y 2.00 locales (p0 inicial deseable = 4.2 en flexibles y 4.5 en rígidos). Tabla A4 Escala PSI: 0.0 Intransitable, 0.1–1.0 Muy malo, 1.1–2.0 Malo, 2.1–3.0 Regular, 3.1–4.0 Bueno, 4.1–4.9 Muy bueno, 5.0 Excelente. Anexo B Tabla B1 Grados de Asfalto por clima: Frío (<=7°C Sierra alta) PEN 120/150 u 85/100; Templado (7–24°C) PEN 85/100 o 60/70; Caliente (>=24°C Costa/Selva) PEN 60/70 o 40/50. El drenaje transversal requiere bombeo >= 1.5%."
+  },
+  {
+    "chunk_id": "MCV-MARCO-01",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Marco Normativo y Parte 1 Cap. 1–2",
+    "section": "Obligatoriedad (D.S. N.° 034-2008-MTC) y Marco Conceptual de Conservación Vial",
+    "page": "pp. 3–19, 33–38",
+    "keywords": [
+      "MTC",
+      "obligatorio",
+      "gobiernos locales",
+      "conservación rutinaria",
+      "conservación periódica",
+      "emergencias viales",
+      "baches"
+    ],
+    "text": "Conforme al Art. 18 del Reglamento Nacional de Gestión de Infraestructura Vial (D.S. N.° 034-2008-MTC), el Manual de Carreteras: Mantenimiento o Conservación Vial es de carácter normativo y cumplimiento obligatorio para los tres niveles de gobierno: Nacional (MTC), Regional y Local (Municipalidades Provinciales y Distritales). La Conservación Rutinaria comprende actividades preventivas y de corrección inmediata dentro del presupuesto anual —en carreteras pavimentadas destaca la eliminación inmediata de baches identificados en recorridos rutinarios para evitar accidentes y progresión del deterioro—. La Conservación Periódica se ejecuta en ciclos mayores a un año (sellos, micropavimentos, recapeos). Las Emergencias Viales requieren atención inmediata con fondos de contingencia."
+  },
+  {
+    "chunk_id": "MCV-P1C3-01",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 3: Niveles de Servicio",
+    "section": "Cuadros 3.a, 3.b, 3.c, 3.d, 3.e y 4.a — Estándar Cero Baches (0%) en Calzada y Bermas",
+    "page": "pp. 41–46",
+    "keywords": [
+      "niveles de servicio",
+      "0%",
+      "baches",
+      "huecos",
+      "concreto asfáltico",
+      "tratamiento superficial",
+      "piel de cocodrilo",
+      "IRI",
+      "fricción"
+    ],
+    "text": "Cuadros 3.a y 3.b (Pavimento Flexible — Tratamiento Superficial y Concreto Asfáltico), Cuadros 3.c–3.e (Bermas) y Cuadro 4.a (Pavimento Rígido): El parámetro 'Baches (Huecos) — Porcentaje máximo de área con Baches' tiene un Nivel de Servicio admisible de 0% en TODAS las categorías de vía (Autopistas 1ra/2da clase IMD > 4000 y Carreteras 1ra, 2da y 3ra clase, incluso IMD < 400). También se exige 0% en parches en mal estado, 0% en piel de cocodrilo y 0% en hundimientos mayores a 25 mm. Por tanto, la presencia de cualquier bache confirmado constituye un incumplimiento directo del nivel de servicio que exige intervención correctiva inmediata."
+  },
+  {
+    "chunk_id": "MCV-P1C4-01",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 4: Inventario de Condición",
+    "section": "Sec. 4.1 — Georreferenciación GPS WGS84, Puntos de Referencia (PR) y Regiones Climáticas",
+    "page": "pp. 59–69",
+    "keywords": [
+      "GPS",
+      "WGS84",
+      "inventario de condición",
+      "IC-01",
+      "IC-02",
+      "Costa",
+      "Sierra",
+      "Selva",
+      "PR",
+      "carriles",
+      "bermas"
+    ],
+    "text": "Sec. 4.1: El inventario de condición registra la ubicación exacta de los deterioros mediante Puntos de Referencia (PR) y coordenadas GPS en sistema WGS84 (latitud, longitud, altitud) según formatos IC-01 (GPS/Trayectoria) e IC-02 (GPS/PR), indicando además el código de clima de la región natural del Perú: Costa (C), Sierra (S) y Selva (M). Las fajas de calzada pavimentada de doble sentido se codifican de derecha a izquierda (1 berma derecha, 2 y 3 carriles, 4 berma izquierda)."
+  },
+  {
+    "chunk_id": "MCV-P1C4-02",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 4: Inventario de Condición (Pavimento Flexible)",
+    "section": "Sec. 4.4.1 Tabla 4-8 y Acápite b) Deterioro Código 7: Baches (Huecos)",
+    "page": "pp. 85–86, 98–99",
+    "keywords": [
+      "código 7",
+      "baches",
+      "huecos",
+      "gravedad 1",
+      "gravedad 2",
+      "gravedad 3",
+      "diámetro",
+      "0.2 m",
+      "0.5 m",
+      "mezcla en caliente",
+      "fatiga"
+    ],
+    "text": "Sec. 4.4.1 Tabla 4-8 — Deterioro/Falla Código 7: Baches (Huecos) en pavimentos asfálticos flexibles. Descripción: Consecuencia del desgaste o destrucción de la capa de rodadura; por falta de mantenimiento aumentan y se reproducen en cadena. Causas: evolución de desprendimientos, fisuración de fatiga (piel de cocodrilo) y carencia de conservación vial. Niveles Oficiales de Gravedad por Diámetro: Gravedad 1 (Baja) = diámetro < 0.2 m; Gravedad 2 (Media) = diámetro entre 0.2 m y 0.5 m; Gravedad 3 (Alta/Severa) = diámetro > 0.5 m. Medidas correctivas previstas: reparaciones por carpeta asfáltica con mezcla en caliente (parchado superficial o profundo), y rehabilitación o reconstrucción cuando coexisten fallas estructurales extensas."
+  },
+  {
+    "chunk_id": "MCV-P1C4-03",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 4: Calificación de Condición (Pavimento Flexible)",
+    "section": "Sec. 4.4.3 Tablas 4.11, 4.13, 4.14, 4.15 y 4.16 — Densidad por 200 m y Tipo de Conservación",
+    "page": "pp. 102–106",
+    "keywords": [
+      "Tabla 4.11",
+      "Tabla 4.13",
+      "Tabla 4.14",
+      "Tabla 4.15",
+      "Tabla 4.16",
+      "200 m",
+      "densidad de baches",
+      "calificación de condición",
+      "1000",
+      "rutinaria",
+      "periódica",
+      "rehabilitación"
+    ],
+    "text": "Sec. 4.4.3 Evaluación por secciones de 200 m en pavimento flexible: Tabla 4.11 Clase de densidad de baches (número de baches / 200 m): Clase 1 Leve = menor a 4 baches; Clase 2 Moderado = entre 4 y 10 baches; Clase 3 Severo = mayor a 10 baches. Tabla 4.13 Puntaje de condición por baches (Código 7): 0 (sin baches), >0 y <20 (Leve, <4 baches), >=20 y <100 (Moderado, 4–10 baches), 100 (Severo, >10 baches). Tabla 4.14 Fórmula: CALIFICACIÓN DE CONDICIÓN = 1000 - SUMA PUNTAJE DE CONDICIÓN. Tablas 4.15 y 4.16 Rangos de Condición y Conservación: BUENO (> 800) → Conservación Rutinaria; REGULAR (300 a 800) → Conservación Periódica; MALO (<= 300) → Reconstrucción / Rehabilitación."
+  },
+  {
+    "chunk_id": "MCV-P1C4-04",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 4: Pavimentos Rígidos y Afirmados",
+    "section": "Sec. 4.3 (Tablas 4-1, 4-3, 4-6) y Sec. 4.5 (Tablas 4.17, 4.20, 4.24) — Baches en Rígido y Afirmado",
+    "page": "pp. 74–84, 107, 121–127",
+    "keywords": [
+      "pavimento rígido",
+      "concreto hidráulico",
+      "afirmado",
+      "código 9",
+      "código 3",
+      "500 m",
+      "200 m",
+      "densidad"
+    ],
+    "text": "Pavimento Rígido (Sec. 4.5, Código 9 Baches/Huecos): Cavidades de bordes netos con los mismos umbrales de gravedad (<0.2 m, 0.2–0.5 m, >0.5 m); Tabla 4.20 densidad por 200 m: Leve < 3, Moderado 3–7, Severo > 7; Tabla 4.24 Condición: Bueno > 700, Regular 300–700, Malo <= 300; medidas: parchado parcial o reemplazo total de losa con resellado de juntas. Calzada de Afirmado (Sec. 4.3, Código 3 Baches por sección de 500 m): densidad Leve < 10, Moderado 10–20, Severo > 20; Calificación = 500 - Suma Puntaje (Bueno > 400, Regular 150–400, Malo <= 150)."
+  },
+  {
+    "chunk_id": "MCV-P1C4-05",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 1 — Capítulo 4: Seguridad Vial",
+    "section": "Sec. 4.8 — Identificación de Puntos Negros y Relación de Baches con Accidentabilidad",
+    "page": "pp. 134–139",
+    "keywords": [
+      "seguridad vial",
+      "puntos negros",
+      "accidentabilidad",
+      "noche",
+      "señalización",
+      "informe técnico",
+      "reparación de baches"
+    ],
+    "text": "Sec. 4.8.2: El Ingeniero Residente debe investigar los sectores con recurrencia de accidentes ('puntos negros') evaluando explícitamente si los accidentes son causados por deterioros en el pavimento (Pregunta 7), falta de señalización en zonas de trabajo (Pregunta 5) y si ocurren con mayor frecuencia de día o de noche (Pregunta 15). Las medidas correctivas inmediatas dentro de la conservación rutinaria incluyen la reparación prioritaria de baches, restitución de señales preventivas y barreras de seguridad."
+  },
+  {
+    "chunk_id": "MCV-P2C400-01",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 2 — Capítulos 100 y 400: Especificaciones Técnicas de Conservación",
+    "section": "Secciones 102, 103, 401, 410, 415, 455, 460 y 465 — Partidas de Intervención en Pavimento Flexible",
+    "page": "pp. 13–14, 24–25 (Índice Oficial Parte 2)",
+    "keywords": [
+      "Sección 410",
+      "Sección 415",
+      "parchado superficial",
+      "parchado profundo",
+      "Sección 401",
+      "Sección 103",
+      "tránsito temporal",
+      "recapeo",
+      "fresado",
+      "sellos asfálticos"
+    ],
+    "text": "Especificaciones Técnicas Generales para la Conservación Vial (Parte 2 MTC): • Preliminares obligatorios: Sección 102 (Topografía y georreferenciación) y Sección 103 (Mantenimiento de tránsito temporal y seguridad vial en zona de trabajos). • Conservación Rutinaria en Pavimento Flexible (Cap. 400): Sección 401 (Sellado de fisuras y grietas en calzada), Sección 410 (Parchado superficial en calzada, p. 299 — aplicable a baches superficiales localizados en la carpeta asfáltica sin compromiso de base) y Sección 415 (Parchado profundo en calzada, p. 304 — aplicable cuando el bache o deterioro compromete la base granular/sub-base, exigiendo saneo, reposición de base compactada y carpeta asfáltica). • Conservación Periódica: Sección 455 (Sellos asfálticos), Sección 460 (Recapeos asfálticos) y Sección 465 (Fresado de carpeta asfáltica)."
+  },
+  {
+    "chunk_id": "MCV-P4-01",
+    "document": "Manual de Carreteras: Mantenimiento o Conservación Vial — MTC (R.D. N.° 08-2014-MTC/14 y R.D. N.° 05-2016-MTC/14)",
+    "chapter": "Parte 4 (R.D. N.° 05-2016-MTC/14): Mantenimiento Rutinario Manual por Gobiernos Locales",
+    "section": "Cap. 1200 Sección 1202 (Bacheo) y Anexos Fichas 1-A a 1-G",
+    "page": "pp. 7–10, 16–17, 28",
+    "keywords": [
+      "Parte 4",
+      "R.D. 05-2016",
+      "gobiernos locales",
+      "caminos vecinales",
+      "Sección 1202",
+      "bacheo",
+      "Contraloría",
+      "fichas inventario"
+    ],
+    "text": "Incorporada por R.D. N.° 05-2016-MTC/14 en atención a recomendaciones de la Contraloría General de la República (Oficio N.° 00854-2015-CG/DC), la Parte 4 fortalece la gestión y control del mantenimiento rutinario en caminos vecinales o rurales a cargo de los Gobiernos Locales. Incluye el Capítulo 1200 Conservación de la Calzada (Sección 1201 Limpieza de calzada y Sección 1202 Bacheo, p. 601), Capítulo 1300 Limpieza de obras de drenaje y el Anexo de Fichas de Inventario de Condición Vial (1-A a 1-G, incluyendo Ficha Técnica de Daños 1-D y Panel Fotográfico 1-G)."
+  },
+  {
+    "chunk_id": "BACHES-PERU-CV-01",
+    "document": "Protocolo Experimental Baches Perú AI (Yzquierdo Sanchez & Chambi Aguilar, UPeU 2026)",
+    "chapter": "Limitaciones Técnicas, Dominio Nocturno y Calibración Monocular",
+    "section": "Resultados Hold-Out (828 img), Test Nocturno (120 img) y Estimador MONOCULAR_GROUND_PLANE_V1",
+    "page": "pp. 1–5",
+    "keywords": [
+      "YOLO26s-seg",
+      "YOLO26n-seg",
+      "mAP",
+      "noche",
+      "nocturno",
+      "0.183",
+      "MONOCULAR_GROUND_PLANE_V1",
+      "calibración",
+      "Ley 29733",
+      "charcos"
+    ],
+    "text": "Parámetros de confiabilidad del modelo de visión Baches Perú: En hold-out agrupado diurno (828 imágenes, 2,530 instancias), YOLO26s-seg logra mAP@0.5 = 0.775 ± 0.021 (Box) y 0.735 ± 0.029 (Mask) en 3 semillas (semilla 42: 0.796 / 0.768; YOLO11s-seg: 0.777 / 0.733). Sin embargo, en el test nocturno disjunto (120 frames) el mAP@0.5 cae a 0.183 ± 0.013 (Box) y 0.170 ± 0.007 (Mask) por desplome del recall (~0.19–0.23). Por ello, las inspecciones nocturnas deben marcarse con alerta de baja sensibilidad. Asimismo, las áreas en m² y distancias en m producidas por MONOCULAR_GROUND_PLANE_V1 son estimaciones monoculares preliminares y NO mediciones topográficas de campo; requieren verificación métrica física antes de metrados de obra. Todas las imágenes deben anonimizar rostros y placas según la Ley N.° 29733."
+  }
+]
