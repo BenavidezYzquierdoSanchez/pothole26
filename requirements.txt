@@ -1,3 +1,4 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
 streamlit>=1.38.0
 pydantic>=2.7.0
 pandas>=2.2.0
@@ -12,5 +13,6 @@ python-dotenv>=1.0.1
 requests>=2.32.0
 pytest>=8.2.0
 # Motor YOLO26s-seg para inferencia real con models/exp-v3.pt, exp-s43.pt y exp-s44.pt:
-ultralytics>=8.4.144
 torch>=2.2.0
+torchvision
+ultralytics>=8.4.144
