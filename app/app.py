@@ -27,7 +27,11 @@ from PIL import Image
 from eval.rag_eval import run_rag_benchmark
 from eval.security_tests import run_security_suite
 from rag_agent.agent import BachesPeruCopilotAgent
-from rag_agent.llm_client import UnifiedLLMClient
+from rag_agent.llm_client import (
+    QWEN_DASHSCOPE_INTL_URL,
+    QWEN_OPENROUTER_URL,
+    UnifiedLLMClient,
+)
 from rag_agent.pdf_ingestor import (
     discover_bundled_normative_pdfs,
     ingest_pdf_to_chunks,
@@ -46,6 +50,7 @@ from vision_models.inference import (
 from vision_models.model_registry import (
     check_yolo_runtime,
     discover_trained_models,
+    inspect_onnx_model,
 )
 
 load_dotenv(PROJECT_ROOT / ".env")
@@ -460,7 +465,7 @@ def _render_chat_message(msg: dict) -> None:
                 prov_badge = '<span class="chat-tag red">Prompt Injection Bloqueado</span>'
             else:
                 role_html = '<span class="chat-role-lbl">BACHES PERÚ COPILOT</span>'
-                tag_cls = "teal" if any(k in prov.lower() for k in ("deepseek", "gemini", "openai", "ollama")) else ""
+                tag_cls = "teal" if any(k in prov.lower() for k in ("qwen", "deepseek", "gemini", "openai", "ollama")) else ""
                 prov_badge = f'<span class="chat-tag {tag_cls}">{prov}</span>'
 
             st.markdown(
@@ -612,24 +617,85 @@ BUNDLED_PDFS = discover_bundled_normative_pdfs()
 with st.sidebar:
     st.markdown("### ⚙️ Motor de IA Generativa (LLM / VLM)")
 
+    _has_qwen_env = bool(
+        _get_secret_or_env("QWEN_API_KEY")
+        or _get_secret_or_env("DASHSCOPE_API_KEY")
+        or _get_secret_or_env("OPENROUTER_API_KEY")
+    )
+    _default_prov_idx = 1 if _has_qwen_env else 0
+
     provider_label = st.selectbox(
         "Proveedor generativo",
         options=[
             "Offline Certificado (Sin API Key)",
+            "Qwen-VL VLM (DashScope / OpenRouter — Visión Nativa)",
             "DeepSeek API (deepseek-chat / deepseek-reasoner)",
-            "Google Gemini API (gemini-2.5-flash)",
-            "OpenAI / Groq Compatible",
-            "Ollama Local (qwen2.5 / llama3.1)",
+            "Google Gemini API (gemini-2.5-flash — VLM)",
+            "OpenAI / Groq Compatible (VLM)",
+            "Ollama Local (qwen2.5vl / qwen2.5)",
         ],
-        index=0,
-        help="Seleccione DeepSeek, Gemini, OpenAI/Groq u Ollama, o trabaje 100% offline con el motor determinista RAG.",
+        index=_default_prov_idx,
+        help="Use Qwen-VL o Gemini para auditoría visual VLM nativa sobre imágenes y fotogramas clave de video, DeepSeek para LLM + RAG, u Offline Certificado.",
     )
 
     api_key_input = ""
     model_input = ""
     base_url_input = ""
 
-    if provider_label.startswith("DeepSeek"):
+    if provider_label.startswith("Qwen-VL"):
+        provider_code = "qwen_vl"
+        qwen_route = st.selectbox(
+            "Endpoint Qwen-VL",
+            options=[
+                "Alibaba Cloud DashScope Internacional (Singapur)",
+                "OpenRouter (qwen/qwen3-vl · qwen2.5-vl)",
+                "Personalizado (OpenAI-compatible)",
+            ],
+            index=1 if "openrouter.ai" in _get_secret_or_env("QWEN_VL_BASE_URL", "").lower() else 0,
+            help="DashScope usa modelos qwen3-vl-plus / qwen3-vl-flash; OpenRouter usa prefijo qwen/.",
+        )
+        if qwen_route.startswith("Alibaba"):
+            base_url_input = QWEN_DASHSCOPE_INTL_URL
+            default_key = _get_secret_or_env("QWEN_API_KEY") or _get_secret_or_env("DASHSCOPE_API_KEY")
+            qwen_models = ["qwen3-vl-plus", "qwen3-vl-flash", "qwen2.5-vl-72b-instruct", "qwen-vl-max", "Personalizado"]
+            env_m = _get_secret_or_env("QWEN_VL_MODEL", "qwen3-vl-plus")
+        elif qwen_route.startswith("OpenRouter"):
+            base_url_input = QWEN_OPENROUTER_URL
+            default_key = _get_secret_or_env("OPENROUTER_API_KEY") or _get_secret_or_env("QWEN_API_KEY")
+            qwen_models = [
+                "qwen/qwen3-vl-235b-a22b-instruct",
+                "qwen/qwen2.5-vl-72b-instruct",
+                "qwen/qwen2.5-vl-32b-instruct",
+                "Personalizado",
+            ]
+            env_m = _get_secret_or_env("QWEN_VL_MODEL", "qwen/qwen3-vl-235b-a22b-instruct")
+        else:
+            base_url_input = st.text_input(
+                "Qwen-VL Base URL",
+                value=_get_secret_or_env("QWEN_VL_BASE_URL", QWEN_DASHSCOPE_INTL_URL),
+            )
+            default_key = (
+                _get_secret_or_env("QWEN_API_KEY")
+                or _get_secret_or_env("DASHSCOPE_API_KEY")
+                or _get_secret_or_env("OPENROUTER_API_KEY")
+            )
+            qwen_models = ["qwen3-vl-plus", "qwen2.5-vl-72b-instruct", "Personalizado"]
+            env_m = _get_secret_or_env("QWEN_VL_MODEL", "qwen3-vl-plus")
+
+        api_key_input = st.text_input(
+            "QWEN_API_KEY / DASHSCOPE / OPENROUTER",
+            value=default_key,
+            type="password",
+            help="Clave API para Qwen-VL. Nunca se guarda en el repositorio ni en disco.",
+        )
+        q_idx = qwen_models.index(env_m) if env_m in qwen_models else 0
+        q_preset = st.selectbox("Modelo Qwen-VL", options=qwen_models, index=q_idx)
+        if q_preset == "Personalizado":
+            model_input = st.text_input("Nombre del modelo Qwen-VL", value=env_m)
+        else:
+            model_input = q_preset
+        st.caption("👁️ VLM nativo: inspecciona foto original + máscara YOLO26s-seg y los Top 4 fotogramas de video.")
+    elif provider_label.startswith("DeepSeek"):
         provider_code = "deepseek"
         api_key_input = st.text_input(
             "DEEPSEEK_API_KEY",
@@ -673,7 +739,7 @@ with st.sidebar:
     elif provider_label.startswith("Ollama"):
         provider_code = "ollama"
         base_url_input = st.text_input("Ollama URL", value=_get_secret_or_env("OLLAMA_BASE_URL", "http://localhost:11434"))
-        model_input = st.text_input("Modelo Ollama", value=_get_secret_or_env("OLLAMA_MODEL", "qwen2.5:7b"))
+        model_input = st.text_input("Modelo Ollama (usa qwen2.5vl:7b para VLM)", value=_get_secret_or_env("OLLAMA_MODEL", "qwen2.5vl:7b"))
     else:
         provider_code = "offline"
 
@@ -694,9 +760,9 @@ with st.sidebar:
                 st.error(conn["message"])
 
     st.divider()
-    st.markdown("### 👁️ Modelo de Visión (YOLO26s-seg)")
+    st.markdown("### 👁️ Modelo de Visión (YOLO26-seg · `.onnx` / `.pt`)")
 
-    if YOLO_RUNTIME["ready"]:
+    if YOLO_RUNTIME["ready"] or YOLO_RUNTIME.get("onnx_ready"):
         st.success(YOLO_RUNTIME["message"])
     else:
         st.warning(YOLO_RUNTIME["message"])
@@ -704,7 +770,11 @@ with st.sidebar:
     model_options = []
     model_map = {}
     for m in TRAINED_MODELS:
-        lbl = f"{m['filename']} — Seed {m.get('seed', '?')} ({m.get('size_mb', 0)} MB)"
+        fmt = str(m.get("format", Path(m["filename"]).suffix.lstrip("."))).upper()
+        if fmt == "ONNX":
+            lbl = f"{m['filename']} — ONNX {m.get('imgsz', 640)}px ({m.get('size_mb', 0)} MB)"
+        else:
+            lbl = f"{m['filename']} — Seed {m.get('seed', '?')} ({m.get('size_mb', 0)} MB)"
         model_options.append(lbl)
         model_map[lbl] = m["abs_path"]
 
@@ -714,14 +784,14 @@ with st.sidebar:
     else:
         ensemble_label = ""
 
-    demo_label = "Modo Demo OpenCV (sin Ultralytics)"
+    demo_label = "Modo Demo OpenCV (sin Ultralytics/ONNX)"
     model_options.append(demo_label)
 
     selected_vision_opt = st.selectbox(
-        "Checkpoint activo (`models/`)",
+        "Modelo activo (`models/`)",
         options=model_options,
         index=0,
-        help="Los 3 checkpoints entrenados (exp-v3.pt, exp-s43.pt, exp-s44.pt) están integrados en models/.",
+        help="Detecta automáticamente modelos `.onnx` y `.pt` en la carpeta `models/`.",
     )
 
     ensemble_mode = bool(ensemble_label and selected_vision_opt == ensemble_label)
@@ -741,27 +811,56 @@ with st.sidebar:
 
     imgsz_choice = st.radio(
         "Resolución de inferencia (`imgsz`)",
-        options=[960, 640],
-        index=0,
+        options=[960, 640, 512],
+        index=1,
         horizontal=True,
-        help="960 px es la resolución exacta de entrenamiento de YOLO26s-seg; 640 px acelera inferencia en CPU.",
+        help="Si el modelo `.onnx` tiene tamaño de entrada fijo (ej. 640×640 o 512×512), se ajusta automáticamente.",
     )
 
-    uploaded_pt = st.file_uploader(
-        "O cargar otro checkpoint `.pt` personalizado",
-        type=["pt"],
-        help="Sobrescribe temporalmente el modelo seleccionado de models/.",
+    uploaded_weight = st.file_uploader(
+        "📤 Subir modelo `.onnx` o `.pt` personalizado",
+        type=["onnx", "pt"],
+        help="Soporta modelos YOLO-seg exportados a `.onnx` (ONNX Runtime / OpenCV DNN) y checkpoints `.pt` de Ultralytics.",
     )
-    if uploaded_pt is not None:
-        tmp_dir = Path(tempfile.gettempdir()) / "baches_peru_weights"
-        tmp_dir.mkdir(parents=True, exist_ok=True)
-        w_path = tmp_dir / uploaded_pt.name
-        w_path.write_bytes(uploaded_pt.getvalue())
+    save_to_models_dir = st.checkbox(
+        "Guardar modelo subido en `models/`",
+        value=False,
+        help="Guarda una copia persistente en la carpeta `models/` del proyecto local.",
+    )
+    if uploaded_weight is not None:
+        safe_name = Path(uploaded_weight.name).name
+        if save_to_models_dir:
+            dest_dir = PROJECT_ROOT / "models"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            dest_dir = Path(tempfile.gettempdir()) / "baches_peru_weights"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+        w_path = dest_dir / safe_name
+        raw_bytes = uploaded_weight.getvalue()
+        if not w_path.exists() or w_path.stat().st_size != len(raw_bytes):
+            w_path.write_bytes(raw_bytes)
+
         st.session_state.uploaded_yolo_path = str(w_path)
         active_weights_path = str(w_path)
         ensemble_mode = False
         use_demo_mode = False
-        st.success(f"Checkpoint personalizado activo: `{uploaded_pt.name}`")
+
+        if safe_name.lower().endswith(".onnx"):
+            onnx_meta = inspect_onnx_model(w_path)
+            sz_lbl = (
+                f"{onnx_meta['input_width']}×{onnx_meta['input_height']} (fijo)"
+                if onnx_meta.get("fixed_input_size")
+                else f"{onnx_meta.get('imgsz', imgsz_choice)}px (dinámico)"
+            )
+            st.success(
+                f"Modelo ONNX activo: `{safe_name}` ({onnx_meta['size_mb']} MB · "
+                f"{onnx_meta.get('input_layout', 'NCHW')} · {sz_lbl} · {onnx_meta.get('task', 'segment')})"
+            )
+        else:
+            mb = round(len(raw_bytes) / (1024 * 1024), 2)
+            st.success(f"Checkpoint `.pt` activo: `{safe_name}` ({mb} MB)")
+    elif st.session_state.get("uploaded_yolo_path") and Path(st.session_state.uploaded_yolo_path).is_file():
+        st.caption(f"Último modelo subido en caché: `{Path(st.session_state.uploaded_yolo_path).name}`")
 
     st.divider()
     st.markdown("### 📚 Corpus Normativo RAG (PDFs Oficiales)")
@@ -827,8 +926,18 @@ agent = BachesPeruCopilotAgent(retriever=st.session_state.retriever, llm_client=
 # ---------------------------------------------------------
 # CABECERA PRINCIPAL
 # ---------------------------------------------------------
-llm_badge = f"LLM: {llm_client.provider.upper()} ({llm_client.model})" if llm_client.is_live_llm else "MODO: OFFLINE CERTIFICADO (RAG + AGENTE)"
-vision_badge = f"VISIÓN: {len(TRAINED_MODELS)} CHECKPOINTS YOLO26s-seg" if TRAINED_MODELS else "VISIÓN: DEMO OPENCV"
+llm_badge = (
+    f"{llm_client.capability_label}: {llm_client.provider.upper()} ({llm_client.model})"
+    if llm_client.is_live_llm
+    else "MODO: OFFLINE CERTIFICADO (RAG + AGENTE)"
+)
+if active_weights_path and Path(active_weights_path).is_file():
+    _w_ext = Path(active_weights_path).suffix.lstrip(".").upper()
+    vision_badge = f"VISIÓN: {Path(active_weights_path).name} ({_w_ext})"
+elif TRAINED_MODELS:
+    vision_badge = f"VISIÓN: {len(TRAINED_MODELS)} MODELOS (.PT/.ONNX)"
+else:
+    vision_badge = "VISIÓN: DEMO OPENCV (SUBE .ONNX O .PT)"
 st.markdown(
     f"""
     <div class="main-banner">
@@ -839,7 +948,7 @@ st.markdown(
             <span class="badge-pill">{html.escape(llm_badge)}</span>
         </div>
         <h1>🛣️ Baches Perú AI — Copiloto Multimodal de Inspección Vial</h1>
-        <p>Detección y segmentación de instancias desde parabrisas (exp-v3 / exp-s43 / exp-s44) + Agente normativo CE.010 &amp; MCV MTC compatible con DeepSeek, Gemini, OpenAI, Ollama y Offline.</p>
+        <p>Arquitectura híbrida: Segmentación geométrica YOLO26s-seg + Auditoría visual VLM (Qwen-VL / Gemini / OpenAI) + Copiloto normativo RAG (CE.010 &amp; MCV MTC).</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -860,6 +969,17 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # =========================================================
 with tab1:
     st.subheader("Análisis de Evidencia Visual desde Parabrisas (Lote de Imágenes y Videos)")
+    if llm_client.is_live_llm and llm_client.supports_native_vision:
+        st.info(
+            f"👁️ **Auditoría VLM Nativa Activa (`{llm_client.provider.upper()} · {llm_client.model}`):** "
+            "además de YOLO26s-seg, el VLM inspeccionará visualmente la foto original + máscara segmentada (y los Top 4 fotogramas de video) "
+            "para descartar falsos positivos (charcos/sombras) e identificar causa probable MTC (F1–F4)."
+        )
+    elif llm_client.is_live_llm:
+        st.caption(
+            f"🤖 Motor activo: **{llm_client.provider.upper()} ({llm_client.model})** en modo LLM (razona sobre métricas YOLO26s-seg + RAG). "
+            "Para auditoría visual directa sobre los píxeles, selecciona **Qwen-VL VLM** o **Google Gemini** en la barra lateral."
+        )
 
     top_m1, top_m2 = st.columns([2.2, 1.2])
     with top_m1:
@@ -1805,7 +1925,7 @@ with tab3:
     is_live_chat = llm_client.is_live_llm
     dot_cls = "live" if is_live_chat else "offline"
     engine_status_txt = (
-        f"{llm_client.provider.upper()} · {llm_client.model}"
+        f"{llm_client.capability_label} · {llm_client.provider.upper()} · {llm_client.model}"
         if is_live_chat
         else "Offline Certificado (RAG Extractivo)"
     )
@@ -2150,14 +2270,16 @@ with tab3:
 with tab4:
     st.subheader("Resultados Experimentales, Auditoría de Checkpoints y Seguridad")
 
-    # 1. Auditoría de modelos integrados en models/
-    st.markdown("#### 1. Auditoría de Checkpoints YOLO26s-seg Integrados (`models/`)")
+    # 1. Auditoría de modelos integrados en models/ (.pt y .onnx)
+    st.markdown("#### 1. Auditoría de Modelos Integrados (`models/` · `.onnx` y `.pt`)")
     if TRAINED_MODELS:
         rows_m = []
         for m in TRAINED_MODELS:
             vm = m.get("val_metrics") or {}
+            fmt = str(m.get("format", Path(m["filename"]).suffix.lstrip("."))).upper()
             rows_m.append({
                 "Archivo": m["filename"],
+                "Formato": fmt,
                 "Semilla": m.get("seed"),
                 "Arquitectura": m.get("architecture"),
                 "imgsz": m.get("imgsz"),
@@ -2172,7 +2294,7 @@ with tab4:
             })
         st.dataframe(pd.DataFrame(rows_m), use_container_width=True, hide_index=True)
     else:
-        st.info("No se detectaron archivos `.pt` en `models/`.")
+        st.info("No se detectaron archivos `.onnx` o `.pt` en `models/`. Puede subir uno desde la barra lateral.")
 
     # 2. Benchmarks CV del artículo Baches Perú
     st.markdown("#### 2. Evaluación Hold-Out Agrupado (828 img / 2,530 inst.) vs. Test Nocturno (120 fr.)")

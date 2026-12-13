@@ -1,4 +1,4 @@
-"""Módulo de Visión Computacional: YOLO26s-seg (individual y ensamble 3 semillas) + Calidad Fotométrica + Demo OpenCV."""
+"""Módulo de Visión Computacional: YOLO26-seg (.pt y .onnx via ONNX Runtime) + Calidad Fotométrica + Demo OpenCV."""
 from __future__ import annotations
 
 import io
@@ -16,8 +16,9 @@ from vision_models.model_registry import (
     get_default_model_path,
 )
 
-# Caché en memoria para evitar recargar los pesos .pt de 22 MB en cada inferencia de Streamlit
+# Caché en memoria para evitar recargar los pesos .pt / sesiones .onnx en cada inferencia de Streamlit
 _YOLO_MODEL_CACHE: Dict[str, Any] = {}
+_ONNX_SESSION_CACHE: Dict[str, Dict[str, Any]] = {}
 
 
 def _load_yolo_cached(weights_path: str) -> Any:
@@ -27,6 +28,74 @@ def _load_yolo_cached(weights_path: str) -> Any:
 
         _YOLO_MODEL_CACHE[resolved] = YOLO(resolved)
     return _YOLO_MODEL_CACHE[resolved]
+
+
+def _load_onnx_cached(onnx_path: str) -> Dict[str, Any]:
+    """Carga y cachea una sesión ONNX Runtime (con metadatos de entrada/salida) o respaldo OpenCV DNN."""
+    p = Path(onnx_path).resolve()
+    key = f"{p}:{p.stat().st_mtime_ns}:{p.stat().st_size}"
+    if key in _ONNX_SESSION_CACHE:
+        return _ONNX_SESSION_CACHE[key]
+
+    try:
+        import onnxruntime as ort  # type: ignore
+
+        avail = ort.get_available_providers()
+        providers = [pr for pr in ("CUDAExecutionProvider", "CPUExecutionProvider") if pr in avail] or ["CPUExecutionProvider"]
+        sess_opts = ort.SessionOptions()
+        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        sess = ort.InferenceSession(str(p), sess_options=sess_opts, providers=providers)
+        in0 = sess.get_inputs()[0]
+        in_shape = list(in0.shape)
+        in_dtype = np.float16 if "float16" in str(in0.type).lower() else np.float32
+
+        is_nchw = True
+        fixed_h: Optional[int] = None
+        fixed_w: Optional[int] = None
+        if len(in_shape) == 4:
+            if in_shape[1] == 3 and in_shape[3] != 3:
+                is_nchw = True
+                ih, iw = in_shape[2], in_shape[3]
+            elif in_shape[3] == 3 and in_shape[1] != 3:
+                is_nchw = False
+                ih, iw = in_shape[1], in_shape[2]
+            else:
+                is_nchw = True
+                ih, iw = in_shape[2], in_shape[3]
+            if isinstance(ih, int) and isinstance(iw, int) and ih > 0 and iw > 0:
+                fixed_h, fixed_w = int(ih), int(iw)
+
+        entry = {
+            "backend": "onnxruntime",
+            "session": sess,
+            "input_name": in0.name,
+            "output_names": [o.name for o in sess.get_outputs()],
+            "input_dtype": in_dtype,
+            "is_nchw": is_nchw,
+            "fixed_h": fixed_h,
+            "fixed_w": fixed_w,
+            "provider": sess.get_providers()[0] if sess.get_providers() else "CPUExecutionProvider",
+        }
+        _ONNX_SESSION_CACHE[key] = entry
+        return entry
+    except ImportError:
+        pass
+
+    # Respaldo 2: OpenCV DNN (si onnxruntime no está instalado en el entorno)
+    net = cv2.dnn.readNetFromONNX(str(p))
+    entry = {
+        "backend": "opencv_dnn",
+        "net": net,
+        "input_name": "images",
+        "output_names": list(net.getUnconnectedOutLayersNames()),
+        "input_dtype": np.float32,
+        "is_nchw": True,
+        "fixed_h": None,
+        "fixed_w": None,
+        "provider": "OpenCV-DNN-CPU",
+    }
+    _ONNX_SESSION_CACHE[key] = entry
+    return entry
 
 
 def compute_image_quality_metrics(img_bgr: np.ndarray) -> Tuple[float, float, bool, bool, Optional[str]]:
@@ -96,7 +165,6 @@ def _fuse_ensemble_detections(
         return []
     eff_min_votes = max(1, min(min_votes, n_models))
 
-    # Aplanar manteniendo el índice del modelo para evitar doble voto del mismo modelo en un clúster
     flat: List[Tuple[int, Dict[str, Any]]] = []
     for m_idx, dets in enumerate(per_model_dets):
         for d in dets:
@@ -135,7 +203,6 @@ def _fuse_ensemble_detections(
         boxes = np.array([d["bbox"] for d in items], dtype=np.float64)
         avg_box = np.round(np.sum(boxes * weights[:, None], axis=0) / w_sum).astype(int).tolist()
 
-        # Usar la máscara del modelo con mayor confianza dentro del clúster
         best_item = max(items, key=lambda d: d["conf"])
         poly = best_item.get("polygon")
         area_px = int(best_item["area_px"])
@@ -189,7 +256,7 @@ def _draw_overlay(img_bgr: np.ndarray, detections: List[Dict[str, Any]]) -> np.n
 
 
 def _opencv_heuristic_segment(img_bgr: np.ndarray, conf_threshold: float = 0.28) -> List[Dict[str, Any]]:
-    """Segmentador heurístico de respaldo cuando no está instalado Ultralytics o se elige Modo Demo."""
+    """Segmentador heurístico de respaldo cuando no está instalado Ultralytics/ONNX o se elige Modo Demo."""
     h, w = img_bgr.shape[:2]
     total_px = float(h * w)
     roi_y = int(h * 0.42)
@@ -244,6 +311,258 @@ def _opencv_heuristic_segment(img_bgr: np.ndarray, conf_threshold: float = 0.28)
     return detections
 
 
+def _letterbox_bgr(img_bgr: np.ndarray, target_h: int, target_w: int) -> Tuple[np.ndarray, float, float, float]:
+    """Redimensiona preservando proporción con relleno gris (114, 114, 114) estilo Ultralytics."""
+    orig_h, orig_w = img_bgr.shape[:2]
+    scale = min(target_w / max(orig_w, 1), target_h / max(orig_h, 1))
+    new_w = max(1, int(round(orig_w * scale)))
+    new_h = max(1, int(round(orig_h * scale)))
+    resized = cv2.resize(img_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+
+    pad_w = (target_w - new_w) / 2.0
+    pad_h = (target_h - new_h) / 2.0
+    top = int(round(pad_h - 0.1))
+    bottom = int(round(pad_h + 0.1))
+    left = int(round(pad_w - 0.1))
+    right = int(round(pad_w + 0.1))
+
+    canvas = cv2.copyMakeBorder(
+        resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+    )
+    if canvas.shape[0] != target_h or canvas.shape[1] != target_w:
+        canvas = cv2.resize(canvas, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
+    return canvas, scale, float(left), float(top)
+
+
+def _decode_onnx_yolo_outputs(
+    outputs: List[np.ndarray],
+    orig_h: int,
+    orig_w: int,
+    in_h: int,
+    in_w: int,
+    scale: float,
+    pad_x: float,
+    pad_y: float,
+    conf_threshold: float,
+    iou_threshold: float,
+    model_name: str,
+) -> List[Dict[str, Any]]:
+    """Decodifica tensores ONNX de YOLO-seg / YOLO26-seg (end-to-end [1,N,38] o clásico [1,37,N]) y reconstruye polígonos."""
+    det_out: Optional[np.ndarray] = None
+    proto_out: Optional[np.ndarray] = None
+    for arr in outputs:
+        np_arr = np.asarray(arr, dtype=np.float32)
+        if np_arr.ndim == 4 and proto_out is None:
+            proto_out = np_arr[0]
+        elif np_arr.ndim == 3 and det_out is None:
+            det_out = np_arr[0]
+        elif np_arr.ndim == 2 and det_out is None:
+            det_out = np_arr
+
+    if det_out is None or det_out.size == 0:
+        return []
+
+    total_px = float(max(1, orig_h * orig_w))
+    d0, d1 = det_out.shape
+
+    # Determinar si es salida end-to-end [N, 6(+32)] (e.g. [300, 38] o [300, 6]) vs clásico [4+C(+32), N] (e.g. [37, 8400])
+    has_protos = proto_out is not None
+    mask_dim = 0
+    if has_protos and proto_out is not None:
+        # Detectar layout prototipos: [32, Hm, Wm] (NCHW) o [Hm, Wm, 32] (NHWC)
+        if proto_out.shape[0] <= 64 and proto_out.shape[1] > 32:
+            mask_dim = int(proto_out.shape[0])
+            protos_chw = proto_out
+        else:
+            mask_dim = int(proto_out.shape[2])
+            protos_chw = np.transpose(proto_out, (2, 0, 1))
+    else:
+        protos_chw = None
+
+    boxes_xyxy: List[List[float]] = []
+    scores: List[float] = []
+    mask_coeffs_list: List[Optional[np.ndarray]] = []
+
+    is_end2end = (d0 >= d1 and d1 in (6, 6 + mask_dim)) or (d0 <= 1000 and d1 in (6, 38))
+    if is_end2end:
+        # Formato [N, 6 + mask_dim]: [x1, y1, x2, y2, score, cls, coeffs...]
+        confs = det_out[:, 4]
+        valid_mask = (confs >= conf_threshold) & (confs <= 1.05)
+        rows = det_out[valid_mask]
+        if rows.size == 0:
+            return []
+        coords = rows[:, :4].copy()
+        if float(np.max(coords)) <= 1.5:
+            coords[:, [0, 2]] *= in_w
+            coords[:, [1, 3]] *= in_h
+        for idx_r in range(rows.shape[0]):
+            boxes_xyxy.append(coords[idx_r].tolist())
+            scores.append(float(rows[idx_r, 4]))
+            if mask_dim > 0 and rows.shape[1] >= 6 + mask_dim:
+                mask_coeffs_list.append(rows[idx_r, 6 : 6 + mask_dim])
+            else:
+                mask_coeffs_list.append(None)
+    else:
+        # Formato clásico [C, N] -> transponer a [N, C] si d0 < d1
+        preds = det_out.T if d0 < d1 else det_out  # [N, C]
+        c_dim = preds.shape[1]
+        eff_mask_dim = mask_dim if (mask_dim > 0 and c_dim > 4 + mask_dim) else 0
+        num_classes = max(1, c_dim - 4 - eff_mask_dim)
+
+        cls_scores = preds[:, 4 : 4 + num_classes]
+        max_scores = np.max(cls_scores, axis=1)
+        keep_idx = np.where(max_scores >= conf_threshold)[0]
+        if keep_idx.size == 0:
+            return []
+
+        sub = preds[keep_idx]
+        sub_scores = max_scores[keep_idx]
+        cx = sub[:, 0].copy()
+        cy = sub[:, 1].copy()
+        bw = sub[:, 2].copy()
+        bh = sub[:, 3].copy()
+        if float(np.max(bw)) <= 1.5 and float(np.max(bh)) <= 1.5:
+            cx *= in_w
+            cy *= in_h
+            bw *= in_w
+            bh *= in_h
+        x1 = cx - bw / 2.0
+        y1 = cy - bh / 2.0
+        x2 = cx + bw / 2.0
+        y2 = cy + bh / 2.0
+
+        for idx_r in range(sub.shape[0]):
+            boxes_xyxy.append([float(x1[idx_r]), float(y1[idx_r]), float(x2[idx_r]), float(y2[idx_r])])
+            scores.append(float(sub_scores[idx_r]))
+            if eff_mask_dim > 0:
+                mask_coeffs_list.append(sub[idx_r, 4 + num_classes : 4 + num_classes + eff_mask_dim])
+            else:
+                mask_coeffs_list.append(None)
+
+    if not boxes_xyxy:
+        return []
+
+    # NMS mediante OpenCV (también limpia duplicados leves en modelos end-to-end)
+    xywh_nms = [[b[0], b[1], max(1.0, b[2] - b[0]), max(1.0, b[3] - b[1])] for b in boxes_xyxy]
+    kept_indices_raw = cv2.dnn.NMSBoxes(xywh_nms, scores, float(conf_threshold), float(iou_threshold))
+    if kept_indices_raw is None or len(kept_indices_raw) == 0:
+        return []
+    kept_indices = [int(i) for i in np.array(kept_indices_raw).reshape(-1)]
+
+    dets: List[Dict[str, Any]] = []
+    for k in kept_indices:
+        bx1, by1, bx2, by2 = boxes_xyxy[k]
+        conf = float(scores[k])
+
+        ox1 = int(round(np.clip((bx1 - pad_x) / scale, 0, orig_w - 1)))
+        oy1 = int(round(np.clip((by1 - pad_y) / scale, 0, orig_h - 1)))
+        ox2 = int(round(np.clip((bx2 - pad_x) / scale, 0, orig_w)))
+        oy2 = int(round(np.clip((by2 - pad_y) / scale, 0, orig_h)))
+        if ox2 - ox1 < 2 or oy2 - oy1 < 2:
+            continue
+
+        poly_pts = None
+        area = float((ox2 - ox1) * (oy2 - oy1))
+        coeffs = mask_coeffs_list[k]
+
+        if protos_chw is not None and coeffs is not None:
+            hm, wm = int(protos_chw.shape[1]), int(protos_chw.shape[2])
+            logits = np.tensordot(coeffs.astype(np.float32), protos_chw, axes=([0], [0]))  # [Hm, Wm]
+            probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
+
+            # Recortar en espacio de prototipos al bbox en coordenadas letterbox
+            mx1 = max(0, int(np.floor(bx1 / in_w * wm)))
+            my1 = max(0, int(np.floor(by1 / in_h * hm)))
+            mx2 = min(wm, int(np.ceil(bx2 / in_w * wm)))
+            my2 = min(hm, int(np.ceil(by2 / in_h * hm)))
+            cropped_bin = np.zeros((hm, wm), dtype=np.uint8)
+            if mx2 > mx1 and my2 > my1:
+                cropped_bin[my1:my2, mx1:mx2] = (probs[my1:my2, mx1:mx2] >= 0.5).astype(np.uint8) * 255
+
+            # Escalar a espacio letterbox, quitar padding y llevar a resolución original
+            mask_in = cv2.resize(cropped_bin, (in_w, in_h), interpolation=cv2.INTER_LINEAR)
+            y0_crop = int(max(0, round(pad_y)))
+            x0_crop = int(max(0, round(pad_x)))
+            y1_crop = int(min(in_h, round(in_h - pad_y)))
+            x1_crop = int(min(in_w, round(in_w - pad_x)))
+            if y1_crop > y0_crop and x1_crop > x0_crop:
+                unpadded = mask_in[y0_crop:y1_crop, x0_crop:x1_crop]
+            else:
+                unpadded = mask_in
+            mask_orig = cv2.resize(unpadded, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR)
+            _, mask_bin = cv2.threshold(mask_orig, 127, 255, cv2.THRESH_BINARY)
+
+            contours, _ = cv2.findContours(mask_bin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            if contours:
+                largest = max(contours, key=cv2.contourArea)
+                c_area = float(cv2.contourArea(largest))
+                if c_area >= 4.0:
+                    approx = cv2.approxPolyDP(largest, 2.0, True)
+                    if len(approx) >= 3:
+                        poly_pts = [[int(pt[0][0]), int(pt[0][1])] for pt in approx]
+                        area = c_area
+
+        area_rel = round(area / total_px * 100.0, 2)
+        dets.append({
+            "bbox": [ox1, oy1, ox2, oy2],
+            "conf": round(conf, 3),
+            "area_px": int(round(area)),
+            "area_rel_pct": area_rel,
+            "severidad": classify_visual_severity(area_rel, 1),
+            "polygon": poly_pts,
+            "modelo": model_name,
+        })
+
+    dets.sort(key=lambda d: d["conf"], reverse=True)
+    return dets
+
+
+def _predict_single_onnx(
+    img_bgr: np.ndarray,
+    onnx_path: str,
+    conf_threshold: float,
+    imgsz: int,
+    iou_threshold: float,
+    total_px: float,
+) -> Tuple[List[Dict[str, Any]], str]:
+    """Ejecuta inferencia nativa con un modelo .onnx vía ONNX Runtime (o OpenCV DNN como respaldo)."""
+    loaded = _load_onnx_cached(onnx_path)
+    orig_h, orig_w = img_bgr.shape[:2]
+    in_h = int(loaded["fixed_h"] or imgsz)
+    in_w = int(loaded["fixed_w"] or imgsz)
+
+    lb_bgr, scale, pad_x, pad_y = _letterbox_bgr(img_bgr, in_h, in_w)
+    lb_rgb = cv2.cvtColor(lb_bgr, cv2.COLOR_BGR2RGB)
+    arr = lb_rgb.astype(np.float32) / 255.0
+
+    if loaded["backend"] == "onnxruntime":
+        if loaded["is_nchw"]:
+            arr = np.transpose(arr, (2, 0, 1))
+        tensor = np.expand_dims(arr, axis=0).astype(loaded["input_dtype"])
+        raw_outputs = loaded["session"].run(loaded["output_names"], {loaded["input_name"]: tensor})
+        backend_label = f"ONNX Runtime ({Path(onnx_path).name} | {in_w}×{in_h})"
+    else:
+        blob = cv2.dnn.blobFromImage(lb_bgr, scalefactor=1.0 / 255.0, size=(in_w, in_h), swapRB=True, crop=False)
+        loaded["net"].setInput(blob)
+        raw_outputs = list(loaded["net"].forward(loaded["output_names"]))
+        backend_label = f"OpenCV DNN ONNX ({Path(onnx_path).name} | {in_w}×{in_h})"
+
+    dets = _decode_onnx_yolo_outputs(
+        outputs=raw_outputs,
+        orig_h=orig_h,
+        orig_w=orig_w,
+        in_h=in_h,
+        in_w=in_w,
+        scale=scale,
+        pad_x=pad_x,
+        pad_y=pad_y,
+        conf_threshold=conf_threshold,
+        iou_threshold=iou_threshold,
+        model_name=Path(onnx_path).name,
+    )
+    return dets, backend_label
+
+
 def _predict_single_yolo(
     img_bgr: np.ndarray,
     weights_path: str,
@@ -291,6 +610,35 @@ def _predict_single_yolo(
     return dets
 
 
+def _predict_single_model(
+    img_bgr: np.ndarray,
+    weights_path: str,
+    conf_threshold: float,
+    imgsz: int,
+    iou_threshold: float,
+    total_px: float,
+) -> Tuple[List[Dict[str, Any]], str]:
+    """Despacha inferencia según extensión: .onnx (ONNX Runtime / OpenCV DNN) o .pt (Ultralytics)."""
+    if str(weights_path).lower().endswith(".onnx"):
+        return _predict_single_onnx(
+            img_bgr,
+            weights_path,
+            conf_threshold=conf_threshold,
+            imgsz=imgsz,
+            iou_threshold=iou_threshold,
+            total_px=total_px,
+        )
+    dets = _predict_single_yolo(
+        img_bgr,
+        weights_path,
+        conf_threshold=conf_threshold,
+        imgsz=imgsz,
+        iou_threshold=iou_threshold,
+        total_px=total_px,
+    )
+    return dets, f"Ultralytics YOLO26s-seg ({Path(weights_path).name} | imgsz={imgsz})"
+
+
 def run_pothole_inference(
     pil_image: Image.Image,
     weights_path: Optional[str] = None,
@@ -302,7 +650,7 @@ def run_pothole_inference(
     iou_threshold: float = 0.45,
     use_demo_mode: bool = False,
 ) -> Tuple[VisualContextResult, Image.Image]:
-    """Ejecuta YOLO26s-seg individual o ensamble multi-semilla; con fallback seguro a OpenCV."""
+    """Ejecuta YOLO26-seg (.pt o .onnx) individual o ensamble multi-semilla; con fallback seguro a OpenCV."""
     t0 = time.perf_counter()
     img_rgb = np.array(pil_image.convert("RGB"))
     img_bgr = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2BGR)
@@ -318,7 +666,6 @@ def run_pothole_inference(
         detections = _opencv_heuristic_segment(img_bgr, conf_threshold=conf_threshold)
         model_used = "Modo Demo OpenCV (seleccionado manualmente)"
     else:
-        # Resolver lista de pesos a ejecutar
         target_paths: List[str] = []
         if ensemble_mode:
             if weights_paths:
@@ -334,14 +681,14 @@ def run_pothole_inference(
             try:
                 if ensemble_mode and len(target_paths) > 1:
                     per_model = [
-                        _predict_single_yolo(
+                        _predict_single_model(
                             img_bgr,
                             w_path,
                             conf_threshold=conf_threshold,
                             imgsz=imgsz,
                             iou_threshold=iou_threshold,
                             total_px=total_px,
-                        )
+                        )[0]
                         for w_path in target_paths
                     ]
                     detections = _fuse_ensemble_detections(
@@ -351,10 +698,10 @@ def run_pothole_inference(
                         min_votes=min_votes,
                     )
                     names = ", ".join(Path(p).stem for p in target_paths)
-                    model_used = f"Ensamble YOLO26s-seg ({names} | imgsz={imgsz} | consenso>={min_votes}/{len(target_paths)})"
+                    model_used = f"Ensamble YOLO26-seg ({names} | imgsz={imgsz} | consenso>={min_votes}/{len(target_paths)})"
                 else:
                     w_path = target_paths[0]
-                    detections = _predict_single_yolo(
+                    detections, model_used = _predict_single_model(
                         img_bgr,
                         w_path,
                         conf_threshold=conf_threshold,
@@ -362,13 +709,12 @@ def run_pothole_inference(
                         iou_threshold=iou_threshold,
                         total_px=total_px,
                     )
-                    model_used = f"Ultralytics YOLO26s-seg ({Path(w_path).name} | imgsz={imgsz})"
             except Exception as exc:
                 names = ", ".join(Path(p).name for p in target_paths)
-                model_used = f"Modo Demo OpenCV (fallback; pesos listos [{names}], falta runtime: {type(exc).__name__})"
+                model_used = f"Modo Demo OpenCV (fallback; pesos [{names}], detalle: {type(exc).__name__}: {str(exc)[:80]})"
                 detections = _opencv_heuristic_segment(img_bgr, conf_threshold=conf_threshold)
         else:
-            model_used = "Modo Demo OpenCV (sin pesos .pt disponibles)"
+            model_used = "Modo Demo OpenCV (sin pesos .pt/.onnx disponibles)"
             detections = _opencv_heuristic_segment(img_bgr, conf_threshold=conf_threshold)
 
     annotated_bgr = _draw_overlay(img_bgr, detections)

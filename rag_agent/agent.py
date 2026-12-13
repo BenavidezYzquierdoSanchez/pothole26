@@ -280,23 +280,63 @@ class BachesPeruCopilotAgent:
 
         if self.llm.is_live_llm:
             import io
-            buf = io.BytesIO()
-            pil_image.convert("RGB").save(buf, format="JPEG", quality=85)
+
+            def _pil_to_vlm_jpeg(im: Image.Image, max_side: int = 1024) -> bytes:
+                im_rgb = im.convert("RGB")
+                if max(im_rgb.size) > max_side:
+                    im_rgb = im_rgb.copy()
+                    im_rgb.thumbnail((max_side, max_side))
+                b = io.BytesIO()
+                im_rgb.save(b, format="JPEG", quality=84)
+                return b.getvalue()
+
+            orig_bytes = _pil_to_vlm_jpeg(pil_image)
+            ann_bytes = _pil_to_vlm_jpeg(annotated_pil)
             norm_context = "\n\n".join([f"{c.citation}\n{c.text}" for c in chunks])
-            prompt = (
-                f"Analiza la evidencia vial adjunta (tipo de vía: {tipo_via}) y los resultados del segmentador:\n"
-                f"- Modelo: {vis_result.model_used}\n"
-                f"- Detecciones: {vis_result.detections_count}, Área relativa: {vis_result.area_rel_pct}%, "
-                f"Severidad visual: {vis_result.estimated_severity}, Confianza media: {vis_result.avg_confidence}\n"
-                f"- Luminancia media: {vis_result.mean_luminance}/255 (baja luz: {vis_result.is_low_light}), "
-                f"Reflejo especular: {vis_result.glare_ratio_pct}% (alerta reflejo: {vis_result.is_high_glare})\n\n"
-                "Indica: (1) verificación visual de si parece bache real o posible falso positivo (charco/sombra), "
-                "(2) clasificación preliminar y partida MTC/CE.010 aplicable con citas exactas, y (3) advertencia de calibración en campo.\n\n"
-                f"NORMATIVA RECUPERADA:\n{norm_context}"
-            )
-            llm_res = self.llm.generate(SYSTEM_PROMPT_COPILOT, prompt, image_bytes=buf.getvalue())
+
+            if self.llm.supports_native_vision:
+                prompt = (
+                    f"Actúa como auditor VLM especializado en pavimentos (tipo de vía: {tipo_via}). "
+                    "Se adjuntan DOS imágenes: (1) fotografía original del pavimento y (2) salida segmentada por YOLO26s-seg.\n"
+                    f"Métricas del segmentador:\n"
+                    f"- Modelo CV: {vis_result.model_used}\n"
+                    f"- Detecciones: {vis_result.detections_count}, Área relativa: {vis_result.area_rel_pct}%, "
+                    f"Severidad visual: {vis_result.estimated_severity}, Confianza media: {vis_result.avg_confidence}\n"
+                    f"- Luminancia media: {vis_result.mean_luminance}/255 (baja luz: {vis_result.is_low_light}), "
+                    f"Reflejo especular: {vis_result.glare_ratio_pct}% (alerta reflejo: {vis_result.is_high_glare})\n\n"
+                    "Responde de forma estructurada con:\n"
+                    "1. **Auditoría Visual VLM (Confirmación / Falsos Positivos):** contrasta la foto original contra las máscaras de YOLO26s-seg para confirmar si son baches reales o posibles falsos positivos (charco, sombra, tapa de buzón, parche sano).\n"
+                    "2. **Contexto Vial y Causa Probable MTC (F1–F4):** describe el tipo de superficie visible y la causa probable (F1 fatiga/piel de cocodrilo, F2 agua/drenaje, F3 mezcla/compactación, F4 sobrecarga).\n"
+                    "3. **Clasificación Preliminar y Partida CE.010 / MCV MTC:** indica cumplimiento de Nivel de Servicio (0% baches) y partida sugerida (Sec. 410 o Sec. 415) con citas exactas entre corchetes.\n"
+                    "4. **Verificación en Campo y Refrendo:** recuerda la medición física con flexómetro y el refrendo CIP (CE.010 Art. 1.6).\n\n"
+                    f"NORMATIVA RECUPERADA:\n{norm_context}"
+                )
+                llm_res = self.llm.generate(
+                    SYSTEM_PROMPT_COPILOT,
+                    prompt,
+                    images_bytes=[orig_bytes, ann_bytes],
+                )
+            else:
+                prompt = (
+                    f"Analiza la evidencia vial adjunta (tipo de vía: {tipo_via}) y los resultados del segmentador:\n"
+                    f"- Modelo: {vis_result.model_used}\n"
+                    f"- Detecciones: {vis_result.detections_count}, Área relativa: {vis_result.area_rel_pct}%, "
+                    f"Severidad visual: {vis_result.estimated_severity}, Confianza media: {vis_result.avg_confidence}\n"
+                    f"- Luminancia media: {vis_result.mean_luminance}/255 (baja luz: {vis_result.is_low_light}), "
+                    f"Reflejo especular: {vis_result.glare_ratio_pct}% (alerta reflejo: {vis_result.is_high_glare})\n\n"
+                    "Indica: (1) evaluación de confiabilidad según alertas fotométricas, "
+                    "(2) clasificación preliminar y partida MTC/CE.010 aplicable con citas exactas, y (3) advertencia de calibración en campo.\n\n"
+                    f"NORMATIVA RECUPERADA:\n{norm_context}"
+                )
+                llm_res = self.llm.generate(SYSTEM_PROMPT_COPILOT, prompt, image_bytes=orig_bytes)
+
             if llm_res["ok"] and llm_res["text"].strip():
-                return vis_result, annotated_pil, llm_res["text"].strip(), chunks
+                mode_tag = (
+                    f"👁️ **Auditoría VLM Nativa (`{llm_res['provider_used']}`)** — Imagen original + máscara YOLO26s-seg verificadas\n\n"
+                    if llm_res.get("vision_used")
+                    else f"🤖 **Diagnóstico LLM (`{llm_res['provider_used']}`)** — Basado en métricas YOLO26s-seg + RAG\n\n"
+                )
+                return vis_result, annotated_pil, mode_tag + llm_res["text"].strip(), chunks
 
         # Diagnóstico determinista normativo (offline)
         if vis_result.detections_count == 0:
@@ -358,21 +398,53 @@ class BachesPeruCopilotAgent:
 
         if self.llm.is_live_llm:
             norm_context = "\n\n".join([f"{c.citation}\n{c.text}" for c in chunks])
-            prompt = (
-                f"Emite un diagnóstico técnico-normativo consolidado para un recorrido en video desde parabrisas (tipo de vía: {tipo_via}):\n"
-                f"- Modelo: {s.get('model_used')}\n"
-                f"- Duración: {s.get('duration_s')} s | Fotogramas analizados: {frames_total} | Fotogramas con baches: {frames_with}\n"
-                f"- Total detecciones acumuladas: {s.get('total_detections')} | Severidad máxima: {max_sev} "
-                f"(ALTA={sev_counts.get('ALTA', 0)}, MEDIA={sev_counts.get('MEDIA', 0)}, BAJA={sev_counts.get('BAJA', 0)})\n"
-                f"- Área relativa máxima: {s.get('max_area_rel_pct')}%\n"
-                f"- Fotogramas nocturnos/baja luz: {low_light} | Fotogramas con reflejo/charco: {high_glare}\n\n"
-                "Incluye: (1) cumplimiento del Nivel de Servicio MTC (0% baches), (2) partidas aplicables (Sec. 410/415 y CE.010) con citas exactas, "
-                "y (3) alertas sobre conteo en video (posibles detecciones repetidas del mismo bache entre fotogramas) y verificación física en campo.\n\n"
-                f"NORMATIVA RECUPERADA:\n{norm_context}"
+            kframes = (video_result.get("key_frames") or [])[:4]
+            kf_bytes = [kf["jpeg_bytes"] for kf in kframes if kf.get("jpeg_bytes")]
+            kf_desc = ", ".join(
+                f"Foto {i + 1}: t={kf.get('time_s', 0)}s (Frame #{kf.get('frame_idx', 0)}, {kf.get('severity', 'N/A')})"
+                for i, kf in enumerate(kframes)
             )
-            llm_res = self.llm.generate(SYSTEM_PROMPT_COPILOT, prompt)
+
+            if self.llm.supports_native_vision and kf_bytes:
+                prompt = (
+                    f"Actúa como auditor VLM de un recorrido vial en video desde parabrisas (tipo de vía: {tipo_via}). "
+                    f"Se adjuntan los {len(kf_bytes)} fotogramas clave más críticos segmentados por YOLO26s-seg ({kf_desc}).\n"
+                    f"Resumen del recorrido:\n"
+                    f"- Modelo CV: {s.get('model_used')}\n"
+                    f"- Duración: {s.get('duration_s')} s | Fotogramas analizados: {frames_total} | Fotogramas con baches: {frames_with}\n"
+                    f"- Total detecciones acumuladas: {s.get('total_detections')} | Severidad máxima: {max_sev} "
+                    f"(ALTA={sev_counts.get('ALTA', 0)}, MEDIA={sev_counts.get('MEDIA', 0)}, BAJA={sev_counts.get('BAJA', 0)})\n"
+                    f"- Área relativa máxima: {s.get('max_area_rel_pct')}%\n"
+                    f"- Fotogramas nocturnos/baja luz: {low_light} | Fotogramas con reflejo/charco: {high_glare}\n\n"
+                    "Incluye:\n"
+                    "1. **Auditoría Visual VLM de Fotogramas Clave:** verifica visualmente si los baches marcados en los fotogramas son reales o si observas falsos positivos (sombras/charcos/parches) y posibles detecciones repetidas del mismo bache.\n"
+                    "2. **Nivel de Servicio y Partidas MTC/CE.010:** evalúa el cumplimiento del estándar 0% baches y recomienda Sec. 410/415 y tolerancias CE.010 con citas exactas.\n"
+                    "3. **Causa Probable (F1–F4) y Control en Campo:** señala la causa probable observada y la obligación de verificación métrica física y refrendo CIP (CE.010 Art. 1.6).\n\n"
+                    f"NORMATIVA RECUPERADA:\n{norm_context}"
+                )
+                llm_res = self.llm.generate(SYSTEM_PROMPT_COPILOT, prompt, images_bytes=kf_bytes)
+            else:
+                prompt = (
+                    f"Emite un diagnóstico técnico-normativo consolidado para un recorrido en video desde parabrisas (tipo de vía: {tipo_via}):\n"
+                    f"- Modelo: {s.get('model_used')}\n"
+                    f"- Duración: {s.get('duration_s')} s | Fotogramas analizados: {frames_total} | Fotogramas con baches: {frames_with}\n"
+                    f"- Total detecciones acumuladas: {s.get('total_detections')} | Severidad máxima: {max_sev} "
+                    f"(ALTA={sev_counts.get('ALTA', 0)}, MEDIA={sev_counts.get('MEDIA', 0)}, BAJA={sev_counts.get('BAJA', 0)})\n"
+                    f"- Área relativa máxima: {s.get('max_area_rel_pct')}%\n"
+                    f"- Fotogramas nocturnos/baja luz: {low_light} | Fotogramas con reflejo/charco: {high_glare}\n\n"
+                    "Incluye: (1) cumplimiento del Nivel de Servicio MTC (0% baches), (2) partidas aplicables (Sec. 410/415 y CE.010) con citas exactas, "
+                    "y (3) alertas sobre conteo en video (posibles detecciones repetidas del mismo bache entre fotogramas) y verificación física en campo.\n\n"
+                    f"NORMATIVA RECUPERADA:\n{norm_context}"
+                )
+                llm_res = self.llm.generate(SYSTEM_PROMPT_COPILOT, prompt)
+
             if llm_res["ok"] and llm_res["text"].strip():
-                return llm_res["text"].strip(), chunks
+                mode_tag = (
+                    f"👁️ **Auditoría Visual VLM de Video (`{llm_res['provider_used']}`)** — {len(kf_bytes)} fotograma(s) clave inspeccionados\n\n"
+                    if llm_res.get("vision_used")
+                    else f"🤖 **Diagnóstico Consolidado LLM (`{llm_res['provider_used']}`)**\n\n"
+                )
+                return mode_tag + llm_res["text"].strip(), chunks
 
         if frames_with == 0:
             diag = (

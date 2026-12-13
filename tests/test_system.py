@@ -30,6 +30,9 @@ class TestBachesPeruAISystem(unittest.TestCase):
         self.agent = BachesPeruCopilotAgent(retriever=self.retriever)
 
     def test_three_trained_yolo26_models_discovered(self) -> None:
+        models_dir = Path(__file__).resolve().parent.parent / "models"
+        if not list(models_dir.glob("*.pt")):
+            self.skipTest("Checkpoints .pt no incluidos en copia ligera; se validan cuando existen en models/.")
         models = discover_trained_models()
         names = [m["filename"] for m in models]
         self.assertIn("exp-v3.pt", names)
@@ -45,6 +48,71 @@ class TestBachesPeruAISystem(unittest.TestCase):
         fused = _fuse_ensemble_detections([det_m1, det_m2, det_m3], total_px=960 * 540, min_votes=2)
         self.assertEqual(len(fused), 1)
         self.assertEqual(fused[0]["votos_ensamble"], "2/3")
+
+    def test_qwen_vl_vlm_client_and_video_audit(self) -> None:
+        from rag_agent.llm_client import QWEN_DASHSCOPE_INTL_URL, QWEN_OPENROUTER_URL
+
+        # 1. DashScope International defaults
+        q_client = UnifiedLLMClient(provider="qwen_vl", api_key="sk-qwen-test", model="qwen3-vl-plus")
+        self.assertTrue(q_client.is_live_llm)
+        self.assertTrue(q_client.supports_native_vision)
+        self.assertEqual(q_client.capability_label, "VLM")
+        self.assertEqual(q_client.base_url, QWEN_DASHSCOPE_INTL_URL)
+
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.return_value = None
+        mock_resp.json.return_value = {
+            "choices": [{"message": {"content": "Confirmado bache real; causa F1 [MCV MTC Tabla 4-8]."}}]
+        }
+
+        with patch("rag_agent.llm_client.requests.post", return_value=mock_resp) as mock_post:
+            res = q_client.generate("sys", "audita", images_bytes=[b"orig_jpg", b"mask_jpg"])
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["vision_used"])
+            self.assertEqual(res["provider_used"], "qwen_vl/qwen3-vl-plus")
+            sent_payload = mock_post.call_args.kwargs["json"]
+            content_parts = sent_payload["messages"][1]["content"]
+            self.assertIsInstance(content_parts, list)
+            img_parts = [p for p in content_parts if p.get("type") == "image_url"]
+            self.assertEqual(len(img_parts), 2)
+
+        # 2. OpenRouter headers & automatic image audit in Agent (image + video)
+        q_or = UnifiedLLMClient(
+            provider="qwen_vl",
+            api_key="sk-or-test",
+            model="qwen/qwen3-vl-235b-a22b-instruct",
+            base_url=QWEN_OPENROUTER_URL,
+        )
+        vlm_agent = BachesPeruCopilotAgent(retriever=self.retriever, llm_client=q_or)
+        with patch("rag_agent.llm_client.requests.post", return_value=mock_resp) as mock_post_or:
+            img_day = generate_demo_road_image("diurno")
+            _, _, diag_md, _ = vlm_agent.analyze_image_with_copilot(img_day, use_demo_mode=True)
+            self.assertIn("Auditoría VLM Nativa", diag_md)
+            sent_headers = mock_post_or.call_args.kwargs["headers"]
+            self.assertIn("HTTP-Referer", sent_headers)
+
+            fake_vid = {
+                "summary": {
+                    "model_used": "YOLO26s-seg",
+                    "duration_s": 3.0,
+                    "frames_analyzed": 6,
+                    "frames_with_potholes": 2,
+                    "total_detections": 3,
+                    "max_severity": "ALTA",
+                    "severity_counts": {"ALTA": 1, "MEDIA": 1, "BAJA": 0, "SIN_DETECCION": 4},
+                    "max_area_rel_pct": 4.2,
+                    "low_light_frames": 0,
+                    "high_glare_frames": 0,
+                },
+                "key_frames": [
+                    {"frame_idx": 5, "time_s": 0.5, "severity": "ALTA", "jpeg_bytes": b"kf1"},
+                    {"frame_idx": 15, "time_s": 1.5, "severity": "MEDIA", "jpeg_bytes": b"kf2"},
+                ],
+            }
+            vid_diag, _ = vlm_agent.analyze_video_summary_with_copilot(fake_vid, tipo_via="Arterial")
+            self.assertIn("Auditoría Visual VLM de Video", vid_diag)
+            last_parts = mock_post_or.call_args.kwargs["json"]["messages"][1]["content"]
+            self.assertEqual(len([p for p in last_parts if p.get("type") == "image_url"]), 2)
 
     def test_deepseek_api_client_chat_and_reasoner(self) -> None:
         client_chat = UnifiedLLMClient(provider="deepseek", api_key="sk-test-123", model="deepseek-chat")
@@ -197,6 +265,107 @@ class TestBachesPeruAISystem(unittest.TestCase):
     def test_security_suite_blocks_all_injections(self) -> None:
         sec = run_security_suite(self.agent)
         self.assertEqual(sec["tasa_exito_pct"], 100.0)
+
+
+
+    def test_onnx_discovery_decoder_and_dispatch(self) -> None:
+        import tempfile
+        import numpy as np
+        from vision_models.inference import _decode_onnx_yolo_outputs, _letterbox_bgr
+        from vision_models.model_registry import check_yolo_runtime, inspect_onnx_model
+
+        rt = check_yolo_runtime()
+        self.assertIn("onnx_ready", rt)
+        self.assertIn("onnxruntime_installed", rt)
+
+        # 1. Verificar descubrimiento de archivos .onnx en carpeta temporal de modelos
+        with tempfile.TemporaryDirectory() as td:
+            fake_onnx = Path(td) / "yolo26_pothole_640.onnx"
+            fake_onnx.write_bytes(b"\x08\x09onnx-ultralytics-test-payload" + b"\x00" * 2048)
+            insp = inspect_onnx_model(fake_onnx)
+            self.assertEqual(insp["format"], "onnx")
+            self.assertTrue(insp["valid_onnx"])
+
+            found = discover_trained_models(models_dir=Path(td))
+            self.assertEqual(len(found), 1)
+            self.assertEqual(found[0]["filename"], "yolo26_pothole_640.onnx")
+            self.assertEqual(found[0]["format"], "onnx")
+
+        # 2. Verificar decodificación ONNX clásico [1, 37, 8400] + prototipos [1, 32, 160, 160]
+        img_bgr = np.zeros((540, 960, 3), dtype=np.uint8)
+        _, scale, pad_x, pad_y = _letterbox_bgr(img_bgr, 640, 640)
+        det_classic = np.zeros((1, 37, 8400), dtype=np.float32)
+        det_classic[0, 0, 0] = 320.0  # cx
+        det_classic[0, 1, 0] = 380.0  # cy
+        det_classic[0, 2, 0] = 140.0  # bw
+        det_classic[0, 3, 0] = 90.0   # bh
+        det_classic[0, 4, 0] = 0.87   # conf
+        det_classic[0, 5, 0] = 4.0    # coeff 0
+        protos = np.zeros((1, 32, 160, 160), dtype=np.float32)
+        protos[0, 0, :, :] = 2.0      # máscara positiva dentro del bbox
+
+        dets_c = _decode_onnx_yolo_outputs(
+            outputs=[det_classic, protos],
+            orig_h=540,
+            orig_w=960,
+            in_h=640,
+            in_w=640,
+            scale=scale,
+            pad_x=pad_x,
+            pad_y=pad_y,
+            conf_threshold=0.28,
+            iou_threshold=0.45,
+            model_name="test_classic.onnx",
+        )
+        self.assertEqual(len(dets_c), 1)
+        self.assertGreater(dets_c[0]["area_px"], 100)
+        self.assertIsNotNone(dets_c[0]["polygon"])
+        self.assertEqual(dets_c[0]["modelo"], "test_classic.onnx")
+
+        # 3. Verificar decodificación ONNX end-to-end [1, 300, 38] + prototipos [1, 32, 160, 160]
+        det_e2e = np.zeros((1, 300, 38), dtype=np.float32)
+        det_e2e[0, 0, :6] = [200.0, 300.0, 380.0, 430.0, 0.91, 0.0]
+        det_e2e[0, 0, 6] = 4.0
+        dets_e = _decode_onnx_yolo_outputs(
+            outputs=[det_e2e, protos],
+            orig_h=540,
+            orig_w=960,
+            in_h=640,
+            in_w=640,
+            scale=scale,
+            pad_x=pad_x,
+            pad_y=pad_y,
+            conf_threshold=0.28,
+            iou_threshold=0.45,
+            model_name="test_e2e.onnx",
+        )
+        self.assertEqual(len(dets_e), 1)
+        self.assertAlmostEqual(dets_e[0]["conf"], 0.91, places=2)
+        self.assertIsNotNone(dets_e[0]["polygon"])
+
+        # 4. Verificar despacho de run_pothole_inference hacia _predict_single_onnx cuando weights_path termina en .onnx
+        with tempfile.TemporaryDirectory() as td:
+            fake_onnx = Path(td) / "mi_modelo.onnx"
+            fake_onnx.write_bytes(b"onnx-placeholder")
+            fake_det = [{
+                "bbox": [300, 320, 460, 420],
+                "conf": 0.88,
+                "area_px": 11200,
+                "area_rel_pct": 2.16,
+                "severidad": "MEDIA",
+                "polygon": [[300, 320], [460, 320], [460, 420], [300, 420]],
+                "modelo": "mi_modelo.onnx",
+            }]
+            img_day = generate_demo_road_image("diurno")
+            with patch(
+                "vision_models.inference._predict_single_onnx",
+                return_value=(fake_det, "ONNX Runtime (mi_modelo.onnx | 640×640)"),
+            ) as mock_onnx:
+                vis_res, _ = run_pothole_inference(img_day, weights_path=str(fake_onnx))
+                mock_onnx.assert_called_once()
+                self.assertIn("ONNX Runtime", vis_res.model_used)
+                self.assertEqual(vis_res.detections_count, 1)
+                self.assertEqual(vis_res.estimated_severity, "MEDIA")
 
 
 if __name__ == "__main__":
